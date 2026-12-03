@@ -1,0 +1,3221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>房屋落图工具</title>
+    <!-- OpenLayers 8.2.0 CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/openlayers/8.2.0/ol.css" />
+    <!-- 艺术字体（标题使用） -->
+    <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: #f0f2f5;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        #app {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 顶部导航栏 */
+        .top-header {
+            height: 56px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            color: white;
+            flex-shrink: 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            z-index: 1000;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-title {
+            font-family: 'Ma Shan Zheng', 'STXingkai', 'KaiTi', cursive;
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .header-subtitle {
+            font-size: 12px;
+            opacity: 0.85;
+            background: rgba(255,255,255,0.15);
+            padding: 2px 10px;
+            border-radius: 10px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.1);
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .header-btn:hover {
+            background: rgba(255,255,255,0.25);
+        }
+
+        /* 主体区域 */
+        .main-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* 左侧台账面板 */
+        .ledger-panel {
+            width: 400px;
+            background: white;
+            border-right: 1px solid #e8e8e8;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            z-index: 100;
+        }
+
+        .panel-header {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .panel-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .panel-count {
+            font-size: 12px;
+            color: #999;
+            font-weight: normal;
+        }
+
+        .search-box {
+            position: relative;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 8px 12px 8px 32px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            background: #f8f8f8;
+            font-size: 13px;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .search-box input:focus {
+            border-color: #667eea;
+            background: white;
+        }
+
+        .search-box .search-icon {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #999;
+            font-size: 13px;
+        }
+
+        .panel-tabs {
+            display: flex;
+            border-bottom: 1px solid #f0f0f0;
+            padding: 0 16px;
+        }
+
+        .panel-tab {
+            flex: 1;
+            padding: 10px 0;
+            text-align: center;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .panel-tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+            font-weight: 500;
+        }
+
+        .panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+
+        .ledger-item {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+
+        .ledger-item:hover {
+            background: #f5f7ff;
+            border-color: #e0e5ff;
+        }
+
+        .ledger-item.active {
+            background: #eef0ff;
+            border-color: #667eea;
+        }
+
+        .ledger-item-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .ledger-item-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #333;
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ledger-item-tag {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #e8f5e9;
+            color: #2e7d32;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+
+        .ledger-item-tag.unlinked {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .ledger-item-tag.location-linked {
+            background: #fff3e0;
+            color: #ef6c00;
+        }
+
+        .ledger-link-btn {
+            padding: 3px 10px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 11px;
+            border: none;
+            cursor: pointer;
+            margin-left: 8px;
+            flex-shrink: 0;
+        }
+
+        .ledger-link-btn:hover {
+            opacity: 0.9;
+        }
+
+        .ledger-item-info {
+            font-size: 12px;
+            color: #999;
+            display: flex;
+            gap: 12px;
+        }
+
+        .ledger-item-info span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* 地图区域 */
+        .map-wrapper {
+            flex: 1;
+            position: relative;
+        }
+
+        #map-container {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 地图类型切换 */
+        .map-type-switch {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            z-index: 1000;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .map-type-btn {
+            padding: 10px 15px;
+            border: none;
+            background: white;
+            font-size: 13px;
+            cursor: pointer;
+            display: block;
+            width: 100%;
+            text-align: center;
+        }
+
+        .map-type-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .map-type-btn:first-child {
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        /* 楼栋图层开关 */
+        .layer-toggle {
+            position: absolute;
+            top: 165px;
+            right: 15px;
+            z-index: 1000;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .layer-toggle-btn {
+            padding: 10px 15px;
+            border: none;
+            background: white;
+            font-size: 13px;
+            cursor: pointer;
+            display: block;
+            width: 100%;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .layer-toggle-btn.active {
+            background: #667eea;
+            color: white;
+        }
+
+        /* 右下工具按钮 */
+        .map-tools {
+            position: absolute;
+            right: 15px;
+            bottom: 30px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .tool-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: white;
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .tool-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .tool-btn:active {
+            transform: scale(0.95);
+        }
+
+        .tool-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        /* OpenLayers 自定义样式 */
+        .ol-zoom {
+            left: auto !important;
+            right: 15px !important;
+            bottom: 140px !important;
+            top: auto !important;
+        }
+
+        .ol-zoom button {
+            background: white !important;
+            color: #333 !important;
+            border-radius: 50% !important;
+            width: 40px !important;
+            height: 40px !important;
+            font-size: 18px !important;
+            margin-bottom: 8px !important;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.15) !important;
+        }
+
+        .ol-attribution {
+            display: none !important;
+        }
+
+        /* 底部信息栏 */
+        .bottom-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 32px;
+            background: rgba(255,255,255,0.95);
+            border-top: 1px solid #e8e8e8;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px;
+            font-size: 12px;
+            color: #999;
+            z-index: 1000;
+        }
+
+        .bottom-bar .coords {
+            font-family: 'Courier New', monospace;
+        }
+
+        /* 提示消息 */
+        .toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            font-size: 14px;
+            z-index: 200000;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s ease;
+        }
+
+        .toast.active {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* 楼栋搜索框 */
+        .building-search-box {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            width: 280px;
+            z-index: 1000;
+        }
+
+        .building-search-input {
+            width: 100%;
+            padding: 10px 36px 10px 14px;
+            border-radius: 10px;
+            border: 1px solid #e0e0e0;
+            background: white;
+            font-size: 14px;
+            outline: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            transition: all 0.2s;
+        }
+
+        .building-search-input:focus {
+            border-color: #667eea;
+            box-shadow: 0 2px 15px rgba(102, 126, 234, 0.15);
+        }
+
+        .building-search-clear {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #f0f0f0;
+            border: none;
+            color: #999;
+            font-size: 12px;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .building-search-clear.visible {
+            display: flex;
+        }
+
+        .building-search-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 8px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+            max-height: 320px;
+            overflow-y: auto;
+            display: none;
+            z-index: 1001;
+        }
+
+        .building-search-dropdown.active {
+            display: block;
+        }
+
+        .building-search-item {
+            padding: 10px 14px;
+            border-bottom: 1px solid #f5f5f5;
+            cursor: pointer;
+            font-size: 13px;
+            color: #333;
+            transition: background 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .building-search-item:last-child {
+            border-bottom: none;
+        }
+
+        .building-search-item:hover {
+            background: #f5f7ff;
+        }
+
+        .building-search-item-icon {
+            color: #667eea;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+
+        .building-search-empty {
+            padding: 20px;
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+        }
+
+        .building-search-loading {
+            padding: 16px;
+            text-align: center;
+            color: #667eea;
+            font-size: 13px;
+        }
+
+        /* 搜索模式切换（兴趣点 / 房屋编码） */
+        .search-mode-tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .search-mode-tabs button {
+            flex: 1;
+            padding: 5px 0;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background: white;
+            font-size: 12px;
+            color: #666;
+            cursor: pointer;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            transition: all 0.15s;
+        }
+
+        .search-mode-tabs button.active {
+            background: #667eea;
+            border-color: #667eea;
+            color: white;
+        }
+
+        /* 楼栋属性面板 */
+        .building-panel {
+            position: absolute;
+            top: 15px;
+            left: 415px;
+            width: 300px;
+            max-height: 70vh;
+            background: rgba(255,255,255,0.98);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .building-panel.active {
+            display: flex;
+        }
+
+        .building-panel-header {
+            padding: 14px 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .building-panel-title {
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        .building-panel-close {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .building-panel-content {
+            overflow-y: auto;
+            padding: 8px 0;
+            max-height: 60vh;
+        }
+
+        .building-attr-row {
+            display: flex;
+            padding: 8px 16px;
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        .building-attr-row:last-child {
+            border-bottom: none;
+        }
+
+        .building-attr-key {
+            width: 110px;
+            font-size: 12px;
+            color: #999;
+            flex-shrink: 0;
+            word-break: break-all;
+        }
+
+        .building-attr-value {
+            flex: 1;
+            font-size: 13px;
+            color: #333;
+            margin-left: 10px;
+            word-break: break-all;
+        }
+
+        /* 关联弹窗 */
+        .link-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10002;
+            padding: 20px;
+        }
+
+        .link-modal.visible {
+            display: flex;
+        }
+
+        .link-modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .link-modal-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 16px;
+        }
+
+        .link-modal-body {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .link-modal-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .link-modal-btn {
+            flex: 1;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .link-modal-btn.cancel {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .link-modal-btn.confirm {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        /* 导入字段映射弹窗 */
+        .import-map-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10003;
+            padding: 20px;
+        }
+
+        .import-map-modal.visible {
+            display: flex;
+        }
+
+        .import-map-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 16px;
+            gap: 12px;
+        }
+
+        .import-map-label {
+            width: 90px;
+            font-size: 14px;
+            color: #333;
+            flex-shrink: 0;
+        }
+
+        .import-map-select {
+            flex: 1;
+            padding: 9px 12px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            background: white;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .import-map-select:focus {
+            border-color: #667eea;
+        }
+
+        .import-map-required {
+            color: #c62828;
+            margin-left: 2px;
+        }
+
+        /* 自动匹配进度弹窗 */
+        .match-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10004;
+            padding: 20px;
+        }
+
+        .match-modal.visible {
+            display: flex;
+        }
+
+        /* 最小化状态：缩为右上角浮条，不遮挡地图操作 */
+        .match-modal.minimized {
+            background: none;
+            padding: 0;
+            pointer-events: none;
+            justify-content: flex-end;
+            align-items: flex-start;
+        }
+
+        .match-modal.minimized .match-modal-content {
+            pointer-events: auto;
+            max-width: 340px;
+            margin: 12px;
+            padding: 12px 16px;
+            max-height: none;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+        }
+
+        .match-modal.minimized .match-result-list,
+        .match-modal.minimized .pagination,
+        .match-modal.minimized .link-modal-actions,
+        .match-modal.minimized .match-adopt-all-btn {
+            display: none;
+        }
+
+        .match-modal.minimized .match-modal-header {
+            margin-bottom: 8px;
+        }
+
+        .match-modal.minimized .match-stats {
+            flex-wrap: wrap;
+            justify-content: flex-start;
+            gap: 4px 12px;
+            margin-bottom: 0;
+        }
+
+        .match-min-btn {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: none;
+            background: #f0f0f0;
+            color: #333;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .match-min-btn:hover {
+            background: #e0e0e0;
+        }
+
+        /* 最小化后浮条可拖动，避免遮挡地图右上角菜单 */
+        .match-modal.minimized .match-modal-content {
+            position: relative;
+        }
+
+        .match-modal.minimized .match-modal-header {
+            cursor: move;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .match-modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 680px;
+            width: 100%;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .match-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .match-modal-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .match-adopt-all-btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .match-adopt-all-btn:hover {
+            opacity: 0.9;
+        }
+
+        .match-adopt-all-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .match-progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #f0f0f0;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-bottom: 12px;
+        }
+
+        .match-progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 5px;
+            transition: width 0.3s ease;
+        }
+
+        .match-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 16px;
+        }
+
+        .match-result-list {
+            flex: 1;
+            overflow-y: auto;
+            max-height: 45vh;
+            border: 1px solid #f0f0f0;
+            border-radius: 10px;
+            padding: 8px;
+            margin-bottom: 16px;
+        }
+
+        .match-result-item {
+            padding: 8px 10px;
+            border-bottom: 1px solid #f5f5f5;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .match-result-item:last-child {
+            border-bottom: none;
+        }
+
+        .match-result-status {
+            flex-shrink: 0;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+
+        .match-result-status.matched {
+            background: #2ecc71;
+        }
+
+        .match-result-status.unmatched {
+            background: #e74c3c;
+        }
+
+        .match-result-status.poi {
+            background: #f39c12;
+        }
+
+        .match-source-badge {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 10px;
+            color: #fff;
+            background: #f39c12;
+            margin-right: 4px;
+            vertical-align: middle;
+        }
+
+        .match-result-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .match-result-address {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #333;
+        }
+
+        .match-result-detail {
+            color: #999;
+            font-size: 11px;
+            margin-top: 2px;
+        }
+
+        .match-result-main {
+            flex: 1;
+            min-width: 0;
+            cursor: pointer;
+        }
+
+        .match-result-actions {
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .match-adopt-btn {
+            padding: 4px 10px;
+            border-radius: 6px;
+            border: none;
+            background: #667eea;
+            color: white;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .match-adopt-btn:hover {
+            opacity: 0.9;
+        }
+
+        .match-adopt-btn.adopted {
+            background: #95a5a6;
+            cursor: default;
+        }
+
+        .match-details {
+            margin-top: 8px;
+            padding: 10px;
+            background: #f8f9ff;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .match-details.visible {
+            display: block;
+        }
+
+        .match-details-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .match-trace {
+            font-size: 11px;
+            color: #666;
+            line-height: 1.7;
+            margin-bottom: 8px;
+            word-break: break-all;
+        }
+
+        .match-attr-table {
+            width: 100%;
+            font-size: 11px;
+            border-collapse: collapse;
+        }
+
+        .match-attr-table td {
+            padding: 4px 6px;
+            border: 1px solid #e8e8e8;
+            vertical-align: top;
+        }
+
+        .match-attr-table td:first-child {
+            width: 110px;
+            color: #666;
+            background: #fff;
+        }
+
+        .match-attr-table td:last-child {
+            color: #333;
+            word-break: break-all;
+        }
+
+        /* 坐标匹配侧栏 */
+        .coord-match-panel {
+            position: fixed;
+            top: 56px;
+            right: 0;
+            bottom: 0;
+            width: 700px;
+            background: white;
+            box-shadow: -2px 0 15px rgba(0,0,0,0.12);
+            display: none;
+            flex-direction: column;
+            z-index: 10005;
+        }
+
+        .coord-match-panel.visible {
+            display: flex;
+        }
+
+        .coord-match-content {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+        }
+
+        .coord-match-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .coord-match-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .coord-match-batch-btn {
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .coord-match-batch-btn:hover {
+            opacity: 0.9;
+        }
+
+        .coord-match-batch-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .coord-match-tip {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 16px;
+            line-height: 1.5;
+            background: #f5f7ff;
+            padding: 10px 12px;
+            border-radius: 8px;
+        }
+
+        .coord-match-list {
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .coord-match-item {
+            border: 1px solid #f0f0f0;
+            border-radius: 10px;
+            padding: 14px;
+            margin-bottom: 12px;
+            background: #fafafa;
+        }
+
+        .coord-match-item.resolved {
+            background: #e8f5e9;
+            border-color: #a5d6a7;
+        }
+
+        .coord-match-item-header {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+
+        .coord-match-input {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            font-size: 13px;
+            outline: none;
+        }
+
+        .coord-match-input:focus {
+            border-color: #667eea;
+        }
+
+        .coord-match-item-actions {
+            display: flex;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .coord-match-small-btn {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: none;
+            font-size: 12px;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .coord-match-small-btn.search {
+            background: #667eea;
+            color: white;
+        }
+
+        .coord-match-small-btn.search:hover {
+            opacity: 0.9;
+        }
+
+        .coord-match-small-btn.pick {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .coord-match-small-btn.pick:hover {
+            background: #e0e0e0;
+        }
+
+        .coord-match-small-btn:disabled {
+            background: #ddd !important;
+            cursor: not-allowed;
+        }
+
+        .coord-match-status {
+            font-size: 12px;
+            color: #2e7d32;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .coord-candidates {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .coord-candidate {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #e8e8e8;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .coord-candidate:hover {
+            border-color: #667eea;
+            background: #f5f7ff;
+        }
+
+        .coord-candidate.selected {
+            border-color: #667eea;
+            background: #eef0ff;
+        }
+
+        .coord-candidate-radio {
+            margin-top: 3px;
+        }
+
+        .coord-candidate-info {
+            flex: 1;
+            font-size: 12px;
+        }
+
+        .coord-candidate-name {
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 2px;
+        }
+
+        .coord-candidate-address {
+            color: #666;
+            margin-bottom: 2px;
+        }
+
+        .coord-candidate-coord {
+            color: #999;
+            font-size: 11px;
+        }
+
+        .coord-locate-btn {
+            flex-shrink: 0;
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            border: none;
+            background: #f0f0f0;
+            color: #667eea;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 4px;
+        }
+
+        .coord-locate-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .coord-match-adopt-btn {
+            margin-top: 10px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: none;
+            background: #2ecc71;
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .coord-match-adopt-btn:hover {
+            opacity: 0.9;
+        }
+
+        .coord-match-adopt-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .coord-match-progress {
+            margin-bottom: 12px;
+        }
+
+        .coord-progress-text {
+            font-size: 13px;
+            color: #667eea;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .coord-progress-bar {
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .coord-progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.2s;
+        }
+
+        /* 地图拾取提示 */
+        .map-pick-overlay {
+            position: fixed;
+            top: 56px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(102, 126, 234, 0.08);
+            z-index: 10006;
+            display: none;
+            justify-content: center;
+            align-items: flex-start;
+            padding-top: 20px;
+            pointer-events: none;
+        }
+
+        .map-pick-overlay.visible {
+            display: flex;
+        }
+
+        .map-pick-tip {
+            background: rgba(0,0,0,0.75);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-size: 14px;
+            pointer-events: auto;
+        }
+
+        .map-pick-loading {
+            display: none;
+            position: absolute;
+            top: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.95);
+            padding: 10px 18px;
+            border-radius: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: #666;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .map-pick-loading.active {
+            display: flex;
+        }
+
+        .map-pick-loading-spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f0f0f0;
+            border-top-color: #4c7bf4;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        /* 分页 */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 0;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .pagination button {
+            padding: 5px 12px;
+            border-radius: 6px;
+            border: 1px solid #e0e0e0;
+            background: white;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .pagination button:disabled {
+            color: #ccc;
+            cursor: not-allowed;
+        }
+
+        .pagination button:hover:not(:disabled) {
+            border-color: #667eea;
+            color: #667eea;
+        }
+
+        .import-map-tip {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 20px;
+            line-height: 1.5;
+            background: #f5f7ff;
+            padding: 10px 12px;
+            border-radius: 8px;
+        }
+
+        /* 加载提示 */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255,255,255,0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 190000;
+        }
+
+        /* toast 与 loading 须高于所有业务弹窗（含地下室表单 10007、登录层 100000） */
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        .loading-spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid #f0f0f0;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            margin-top: 12px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        /* 地图局部加载提示 */
+        .map-loading {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255,255,255,0.95);
+            padding: 8px 16px;
+            border-radius: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+            display: none;
+            align-items: center;
+            gap: 8px;
+            z-index: 1000;
+            font-size: 13px;
+            color: #666;
+            pointer-events: none;
+        }
+
+        .map-loading.active {
+            display: flex;
+        }
+
+        .map-loading-spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f0f0f0;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        /* 折叠按钮 */
+        .panel-toggle {
+            position: absolute;
+            left: 400px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 20px;
+            height: 60px;
+            background: white;
+            border: 1px solid #e8e8e8;
+            border-left: none;
+            border-radius: 0 6px 6px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 101;
+            font-size: 12px;
+            color: #999;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.05);
+        }
+
+        .ledger-panel.collapsed {
+            width: 0;
+            overflow: hidden;
+        }
+
+        .ledger-panel.collapsed + .panel-toggle {
+            left: 0;
+        }
+
+        /* 左侧台账收起时，楼栋属性面板贴边 */
+        .ledger-panel.collapsed ~ .map-wrapper .building-panel {
+            left: 15px;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .ledger-panel {
+                position: absolute;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 200;
+                box-shadow: 2px 0 15px rgba(0,0,0,0.1);
+            }
+
+            .ledger-panel.collapsed {
+                transform: translateX(-100%);
+                width: 400px;
+            }
+
+            .ledger-panel.collapsed + .panel-toggle {
+                left: 0;
+            }
+
+            .panel-toggle {
+                left: 400px;
+            }
+        }
+
+        /* 新用户引导遮罩 */
+        .guide-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 99999;
+            display: none;
+            pointer-events: auto;
+        }
+
+        .guide-overlay.visible {
+            display: block;
+        }
+
+        .guide-spotlight {
+            position: absolute;
+            border-radius: 50%;
+            background: transparent;
+            pointer-events: none;
+            z-index: 1;
+            animation: guide-pulse 2s infinite;
+            box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.4), 0 0 0 9999px rgba(0, 0, 0, 0.55);
+        }
+
+        @keyframes guide-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.4), 0 0 0 9999px rgba(0, 0, 0, 0.55); }
+            50% { box-shadow: 0 0 0 12px rgba(102, 126, 234, 0.1), 0 0 0 9999px rgba(0, 0, 0, 0.55); }
+            100% { box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.4), 0 0 0 9999px rgba(0, 0, 0, 0.55); }
+        }
+
+        .guide-card {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            width: 380px;
+            max-width: 90vw;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+            z-index: 2;
+        }
+
+        .guide-step-badge {
+            display: inline-block;
+            font-size: 12px;
+            color: #667eea;
+            background: #eef0ff;
+            padding: 4px 10px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            font-weight: 500;
+        }
+
+        .guide-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .guide-body {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.7;
+            margin-bottom: 20px;
+        }
+
+        .guide-body strong {
+            color: #333;
+        }
+
+        .guide-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .guide-checkbox {
+            font-size: 13px;
+            color: #999;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        .guide-checkbox input {
+            cursor: pointer;
+        }
+
+        .guide-btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .guide-btn {
+            padding: 8px 18px;
+            border-radius: 8px;
+            border: none;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .guide-btn:hover {
+            opacity: 0.9;
+        }
+
+        .guide-btn.secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        /* 功能入口选择弹窗 */
+        .mode-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0,0,0,0.55);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 90000;
+        }
+
+        .mode-overlay.visible {
+            display: flex;
+        }
+
+        .mode-card-container {
+            background: white;
+            border-radius: 16px;
+            padding: 36px;
+            max-width: 780px;
+            width: 92%;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+        }
+
+        .mode-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+            text-align: center;
+            margin-bottom: 8px;
+        }
+
+        .mode-subtitle {
+            font-size: 13px;
+            color: #999;
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+
+        .mode-option {
+            border: 2px solid #e8e8e8;
+            border-radius: 12px;
+            padding: 22px 18px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .mode-option:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(102,126,234,0.15);
+        }
+
+        .mode-option-icon {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .mode-option-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 6px;
+        }
+
+        .mode-option-desc {
+            font-size: 12px;
+            color: #888;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 640px) {
+            .mode-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 登录弹窗 */
+        .login-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(160deg, #eef6ff 0%, #dcebff 50%, #c8defa 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto;
+            z-index: 100000;
+            transition: opacity 0.3s ease;
+        }
+
+        .login-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .login-card {
+            background: rgba(255, 255, 255, 0.96);
+            border-radius: 20px;
+            padding: 28px 40px;
+            width: 520px;
+            max-width: 94vw;
+            margin: auto;
+            flex-shrink: 0;
+            box-shadow: 0 28px 90px rgba(31, 78, 141, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(8px);
+        }
+
+        .login-logo {
+            width: 100%;
+            object-fit: contain;
+            display: block;
+            padding: 8px 14px;
+            background: linear-gradient(180deg, #2a7fff 0%, #5aa8ff 100%);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 10px;
+            margin-bottom: 14px;
+        }
+
+        .login-title {
+            font-family: 'Ma Shan Zheng', 'STXingkai', 'KaiTi', cursive;
+            font-size: 30px;
+            font-weight: 700;
+            color: #1a3a6e;
+            text-align: center;
+            margin-bottom: 16px;
+            letter-spacing: 2px;
+        }
+
+        .login-row {
+            margin-bottom: 14px;
+        }
+
+        .login-row label {
+            display: block;
+            font-size: 14px;
+            color: #4a5568;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .login-row input {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1px solid #c8d6e5;
+            border-radius: 10px;
+            font-size: 15px;
+            outline: none;
+            transition: all 0.2s;
+            background: #fafcff;
+        }
+
+        .login-row input:focus {
+            border-color: #4c7bf4;
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(76, 123, 244, 0.12);
+        }
+
+        .login-captcha-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .login-captcha-row canvas {
+            border-radius: 10px;
+            border: 1px solid #c8d6e5;
+            cursor: pointer;
+            background: #f8f8f8;
+            flex-shrink: 0;
+        }
+
+        .login-captcha-row input {
+            flex: 1;
+        }
+
+        .login-error {
+            color: #c62828;
+            font-size: 13px;
+            min-height: 18px;
+            margin-bottom: 8px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .login-btn {
+            width: 100%;
+            padding: 13px;
+            border: none;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #4c7bf4 0%, #3b5bdb 100%);
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 8px 20px rgba(76, 123, 244, 0.3);
+        }
+
+        .login-btn:hover {
+            opacity: 0.95;
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px rgba(76, 123, 244, 0.35);
+        }
+
+        .login-footer {
+            text-align: center;
+            color: #5a7090;
+            font-size: 13px;
+            letter-spacing: 0.5px;
+            padding: 14px 0 18px;
+            flex-shrink: 0;
+        }
+
+        /* 登录页数据使用声明 */
+        .login-declaration {
+            background: #fff8e1;
+            border: 1px solid #ffecb3;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+            color: #5d4037;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .login-declaration-title {
+            font-weight: 600;
+            font-size: 14px;
+            color: #e65100;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .login-declaration p {
+            margin-bottom: 6px;
+            text-align: justify;
+        }
+
+        .login-declaration p:last-child {
+            margin-bottom: 0;
+        }
+
+        /* 顶部导航栏菜单 */
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .header-menu {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-menu-item {
+            position: relative;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: rgba(255,255,255,0.95);
+            border: 1px solid transparent;
+            user-select: none;
+        }
+
+        .header-menu-item:hover {
+            background: rgba(255,255,255,0.15);
+        }
+
+        .header-menu-item.active {
+            background: rgba(255,255,255,0.25);
+            border-color: rgba(255,255,255,0.4);
+            font-weight: 500;
+        }
+
+        .header-submenu {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            padding: 8px 0;
+            min-width: 120px;
+            display: none;
+            flex-direction: column;
+            z-index: 1001;
+            overflow: hidden;
+        }
+
+        .header-submenu.open {
+            display: flex;
+        }
+
+        .header-submenu > div {
+            padding: 10px 18px;
+            font-size: 13px;
+            color: #333;
+            cursor: pointer;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+
+        .header-submenu > div:hover {
+            background: #f5f7ff;
+            color: #667eea;
+        }
+
+        .header-submenu > div:not(:last-child) {
+            border-bottom: 1px solid #f5f5f5;
+        }
+
+        .header-user {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+            color: rgba(255,255,255,0.95);
+            border-left: 1px solid rgba(255,255,255,0.25);
+            padding-left: 16px;
+        }
+
+        .header-user .header-btn {
+            padding: 5px 12px;
+            font-size: 12px;
+        }
+
+        /* 台账面板初始隐藏 */
+        .ledger-panel.hidden-panel {
+            display: none;
+        }
+
+        .ledger-panel.hidden-panel + .panel-toggle {
+            display: none;
+        }
+
+        /* 地下室备案记录面板 */
+        .basement-panel {
+            width: 400px;
+            background: white;
+            border-right: 1px solid #e8e8e8;
+            display: none;
+            flex-direction: column;
+            flex-shrink: 0;
+            z-index: 100;
+            transform: translateX(0);
+            transition: width 0.25s ease, transform 0.25s ease;
+        }
+
+        .basement-panel.visible {
+            display: flex;
+        }
+
+        .basement-panel.collapsed {
+            width: 0;
+            overflow: hidden;
+            border-right: none;
+        }
+
+        .basement-panel.collapsed + .basement-toggle {
+            left: 0;
+        }
+
+        .basement-panel-header {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .basement-panel-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .basement-panel-count {
+            font-size: 12px;
+            color: #999;
+            font-weight: normal;
+        }
+
+        .basement-panel-hint {
+            padding: 8px 12px;
+            font-size: 12px;
+            color: #e65100;
+            background: #fff8e1;
+            border-bottom: 1px solid #ffe0b2;
+            line-height: 1.6;
+        }
+
+        .basement-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+
+        .basement-item {
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+            background: #f8f9ff;
+        }
+
+        .basement-item:hover {
+            background: #eef0ff;
+            border-color: #667eea;
+        }
+
+        .basement-item.active {
+            background: #e0e5ff;
+            border-color: #667eea;
+        }
+
+        .basement-item-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+
+        .basement-item-title {
+            font-size: 14px;
+            font-weight: 500;
+            color: #333;
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .basement-item-tag {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: #e8f5e9;
+            color: #2e7d32;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+
+        .basement-item-info {
+            font-size: 12px;
+            color: #666;
+            line-height: 1.5;
+        }
+
+        .basement-empty {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+            font-size: 13px;
+        }
+
+        .basement-toggle {
+            position: absolute;
+            left: 400px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 20px;
+            height: 60px;
+            background: white;
+            border: 1px solid #e8e8e8;
+            border-left: none;
+            border-radius: 0 6px 6px 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 101;
+            font-size: 12px;
+            color: #999;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.05);
+        }
+
+        .basement-toggle.visible {
+            display: flex;
+        }
+
+        /* 地下室备案表单弹窗 */
+        .basement-form-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 10007;
+            padding: 20px;
+        }
+
+        .basement-form-modal.visible {
+            display: flex;
+        }
+
+        .basement-form-content {
+            background: white;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 720px;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        .basement-form-header {
+            padding: 18px 24px;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .basement-form-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .basement-form-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: none;
+            background: #f0f0f0;
+            color: #666;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .basement-form-close:hover {
+            background: #e0e0e0;
+        }
+
+        .basement-form-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 24px;
+        }
+
+        .basement-form-group {
+            margin-bottom: 20px;
+            border: 1px solid #f0f0f0;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .basement-form-group-title {
+            background: #f8f9ff;
+            padding: 10px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #667eea;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .basement-form-group-body {
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .basement-form-row {
+            display: flex;
+            gap: 16px;
+        }
+
+        .basement-form-field {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .basement-form-field.full-width {
+            width: 100%;
+        }
+
+        .basement-form-label {
+            font-size: 13px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .basement-form-input {
+            padding: 9px 12px;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .basement-form-input:focus {
+            border-color: #667eea;
+            background: white;
+        }
+
+        .basement-form-input:read-only {
+            background: #f8f8f8;
+            color: #999;
+        }
+
+        select.basement-form-input {
+            background: white;
+            cursor: pointer;
+        }
+
+        .basement-form-required {
+            color: #e74c3c;
+            margin-left: 2px;
+        }
+
+        .basement-form-hint {
+            font-size: 12px;
+            color: #999;
+            line-height: 1.5;
+        }
+
+        /* 附件上传进度条 */
+        .fj-upload-item {
+            margin-top: 4px;
+        }
+
+        .fj-progress {
+            width: 100%;
+            height: 6px;
+            background: #f0f0f0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 2px;
+        }
+
+        .fj-progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 3px;
+            transition: width 0.2s ease;
+        }
+
+        /* 附件校验/上传失败的常驻错误提示 */
+        .fj-upload-item.fj-error {
+            color: #c62828;
+        }
+
+        /* 取消上传按钮 */
+        .fj-cancel-btn {
+            margin-left: 6px;
+            padding: 0 6px;
+            border: none;
+            border-radius: 4px;
+            background: #f0f0f0;
+            color: #c62828;
+            font-size: 11px;
+            cursor: pointer;
+            line-height: 18px;
+        }
+
+        .fj-cancel-btn:hover {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .basement-detail-btn {
+            padding: 2px 10px;
+            border-radius: 6px;
+            border: 1px solid #667eea;
+            background: white;
+            color: #667eea;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .basement-detail-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+
+        .basement-detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px 24px;
+        }
+
+        .basement-detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .basement-detail-item.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .basement-detail-label {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .basement-detail-value {
+            font-size: 14px;
+            color: #333;
+            word-break: break-all;
+        }
+
+        .basement-form-actions {
+            padding: 16px 24px;
+            border-top: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .basement-form-btn {
+            padding: 10px 22px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .basement-form-btn.cancel {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .basement-form-btn.danger {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .basement-form-btn.danger:hover {
+            background: #c0392b;
+        }
+
+        .basement-form-btn.cancel:hover {
+            background: #e0e0e0;
+        }
+
+        .basement-form-btn.confirm {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .basement-form-btn.confirm:hover {
+            opacity: 0.9;
+        }
+
+        @media (max-width: 768px) {
+            .basement-panel {
+                position: absolute;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 200;
+                box-shadow: 2px 0 15px rgba(0,0,0,0.1);
+            }
+
+            .basement-panel.collapsed {
+                transform: translateX(-100%);
+                width: 400px;
+            }
+
+            .basement-panel.collapsed + .basement-toggle {
+                left: 0;
+            }
+
+            .basement-form-content {
+                max-height: 92vh;
+            }
+
+            .basement-form-row {
+                flex-direction: column;
+                gap: 14px;
+            }
+        }
+
+        .claim-content { max-width: 720px; max-height: 90vh; overflow-y: auto; }
+        .claim-summary { white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f5ff; padding: 14px; border-radius: 8px; color: #454b65; font-size: 13px; line-height: 1.8; margin-bottom: 18px; }
+        .claim-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+        .claim-field { display: flex; flex-direction: column; gap: 7px; font-size: 13px; color: #444; }
+        .claim-field input, .claim-field select, .claim-field textarea { width: 100%; border: 1px solid #dce0e8; border-radius: 6px; padding: 10px; font: inherit; background: white; }
+        .claim-field input:focus, .claim-field select:focus, .claim-field textarea:focus { outline: 2px solid #cbd2ff; border-color: #667eea; }
+        .claim-wide { grid-column: 1 / -1; }
+        .claim-note { color: #888; font-size: 12px; line-height: 1.6; margin: 16px 0; }
+        @media (max-width: 600px) { .claim-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- 顶部导航栏 -->
+        <div class="top-header">
+            <div class="header-left">
+                <div class="header-title">房屋落图工具</div>
+                <div class="header-subtitle">基于天地图的空间关联平台</div>
+            </div>
+            <div class="header-right">
+                <div class="header-menu">
+                    <div class="header-menu-item has-submenu" id="btn-basement-record" onclick="toggleAdvancedMenu(event)">
+                        备案地下室落图
+                        <div class="header-submenu" onclick="event.stopPropagation()">
+                            <div onclick="startBasementRecord()">落图</div>
+                            <div onclick="importBasementRecords()">导入文件</div>
+                        </div>
+                    </div>
+                    <div class="header-menu-item has-submenu" onclick="toggleAdvancedMenu(event)">
+                        房屋落图
+                        <div class="header-submenu" onclick="event.stopPropagation()">
+                            <div onclick="importLedger()">导入台账</div>
+                            <div onclick="event.stopPropagation(); toggleStripDbDistrict()" title="勾选后：匹配时剥掉底账地址开头的区名前缀再比对，可提高不带区名台账的召回，但可能引入误判">
+                                <input type="checkbox" id="strip-db-district-check" style="pointer-events:none;vertical-align:-2px;margin-right:4px;" tabindex="-1">剥离底账区名前缀
+                            </div>
+                            <div onclick="startAutoMatch()">自动匹配</div>
+                            <div onclick="startCoordMatch()">匹配坐标</div>
+                            <div onclick="exportResults()">导出结果</div>
+                        </div>
+                    </div>
+                    <div class="header-menu-item has-submenu" onclick="toggleAdvancedMenu(event)">
+                        片区落点
+                        <div class="header-submenu" onclick="event.stopPropagation()">
+                            <div onclick="importPianLedger()">导入台账</div>
+                            <div onclick="startPianAutoMatch()">自动匹配</div>
+                            <div onclick="exportPianResults()">导出结果</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="header-user">
+                    <span>欢迎您，<span id="current-username">guest</span></span>
+                    <button class="header-btn" onclick="logout()">退出登录</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主体区域 -->
+        <div class="main-container">
+            <!-- 左侧台账面板 -->
+            <div class="ledger-panel hidden-panel" id="ledger-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        台账列表
+                        <span class="panel-count" id="ledger-count">共 0 条</span>
+                    </div>
+                    <div class="search-box">
+                        <span class="search-icon">&#128269;</span>
+                        <input type="text" id="ledger-search" placeholder="搜索台账名称/编号..." oninput="handleSearch(this.value)">
+                    </div>
+                </div>
+                <div class="panel-tabs">
+                    <div class="panel-tab active" data-tab="all" onclick="switchTab('all')">全部</div>
+                    <div class="panel-tab" data-tab="mapped" onclick="switchTab('mapped')">已上图</div>
+                    <div class="panel-tab" data-tab="located" onclick="switchTab('located')">有位置</div>
+                    <div class="panel-tab" data-tab="unmapped" onclick="switchTab('unmapped')">未上图</div>
+                </div>
+                <div class="panel-content" id="ledger-list">
+                    <!-- 动态生成台账列表 -->
+                </div>
+            </div>
+
+            <!-- 面板折叠按钮 -->
+            <div class="panel-toggle" id="panel-toggle" onclick="togglePanel()">&#9654;</div>
+
+            <!-- 左侧片区落点面板 -->
+            <div class="ledger-panel hidden-panel" id="pian-panel">
+                <div class="panel-header">
+                    <div class="panel-title">
+                        片区台账
+                        <span class="panel-count" id="pian-ledger-count">共 0 条</span>
+                    </div>
+                    <div class="search-box">
+                        <span class="search-icon">&#128269;</span>
+                        <input type="text" id="pian-ledger-search" placeholder="搜索台账名称/地址..." oninput="handlePianSearch(this.value)">
+                    </div>
+                </div>
+                <div class="panel-tabs">
+                    <div class="panel-tab active" data-tab="all" onclick="switchPianTab('all')">全部</div>
+                    <div class="panel-tab" data-tab="located" onclick="switchPianTab('located')">已落点</div>
+                    <div class="panel-tab" data-tab="unlocated" onclick="switchPianTab('unlocated')">未落点</div>
+                </div>
+                <div class="panel-content" id="pian-ledger-list">
+                    <!-- 动态生成片区台账列表 -->
+                </div>
+            </div>
+
+            <!-- 片区面板折叠按钮 -->
+            <div class="panel-toggle" id="pian-panel-toggle" onclick="togglePianPanel()">&#9654;</div>
+
+            <!-- 地下室备案记录面板 -->
+            <div class="basement-panel" id="basement-panel">
+                <div class="basement-panel-header">
+                    <div class="basement-panel-title">
+                        地下室备案记录
+                        <span class="basement-panel-count" id="basement-count">共 0 条</span>
+                    </div>
+                </div>
+                <div class="basement-panel-hint">记录将实时保存到服务器（按登录账号区分归属）。</div>
+                <div class="basement-list" id="basement-list">
+                    <div class="basement-empty">暂无备案记录，点击顶部“备案地下室落图”开始录入</div>
+                </div>
+            </div>
+
+            <!-- 地下室面板折叠按钮 -->
+            <div class="basement-toggle" id="basement-toggle" onclick="toggleBasementPanel()">&#9654;</div>
+
+            <!-- 地图区域 -->
+            <div class="map-wrapper">
+                <div id="map-container"></div>
+
+                <!-- 天地图兴趣点 / 房屋编码搜索 -->
+                <div class="building-search-box" id="building-search-box">
+                    <div class="search-mode-tabs">
+                        <button type="button" id="search-mode-poi" class="active" onclick="setSearchMode('poi')">兴趣点</button>
+                        <button type="button" id="search-mode-fwbm" onclick="setSearchMode('fwbm')">房屋编码</button>
+                    </div>
+                    <input type="text"
+                           class="building-search-input"
+                           id="building-search-input"
+                           placeholder="搜索兴趣点名称、地址..."
+                           oninput="handleBuildingSearch(this.value)"
+                           autocomplete="off">
+                    <button class="building-search-clear" id="building-search-clear" onclick="clearBuildingSearch()">&#10005;</button>
+                    <div class="building-search-dropdown" id="building-search-dropdown"></div>
+                </div>
+
+                <!-- 地图局部加载提示 -->
+                <div class="map-loading" id="map-loading">
+                    <div class="map-loading-spinner"></div>
+                    <span id="map-loading-text">查询中...</span>
+                </div>
+
+                <!-- 地图类型切换 -->
+                <div class="map-type-switch">
+                    <button class="map-type-btn active" id="btn-vec" onclick="switchMapType('vec')">矢量</button>
+                    <button class="map-type-btn" id="btn-img" onclick="switchMapType('img')">影像</button>
+                </div>
+
+                <!-- 楼栋图层开关（右上方） -->
+                <div class="layer-toggle">
+                    <button class="layer-toggle-btn active" id="btn-buildings" title="切换北京市楼栋图层" onclick="toggleBuildingsLayer()">楼栋</button>
+                </div>
+
+                <!-- 地图工具按钮 -->
+                <div class="map-tools">
+                    <button class="tool-btn" id="btn-copy-coord" title="拾取坐标" onclick="toggleCopyPickMode()">&#128203;</button>
+                    <button class="tool-btn" id="btn-house-code" title="拾取房屋编码" onclick="toggleHouseCodePickMode()">&#127991;</button>
+                    <button class="tool-btn" title="定位" onclick="locatePosition()">&#128205;</button>
+                    <button class="tool-btn" title="全览" onclick="fitToExtent()">&#128269;</button>
+                    <button class="tool-btn" title="绘制关联区域" onclick="startDraw()">&#9998;</button>
+                </div>
+
+                <!-- 底部坐标栏 -->
+                <div class="bottom-bar">
+                    <span id="map-scale">比例尺: 计算中...</span>
+                    <span class="coords" id="mouse-coords">经度: --  纬度: --</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加载提示 -->
+    <div class="loading-overlay" id="loading-overlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text" id="loading-text">正在加载...</div>
+    </div>
+
+    <!-- 提示消息 -->
+    <div class="toast" id="toast"></div>
+
+    <!-- 新用户引导 -->
+    <div class="guide-overlay" id="guide-overlay">
+        <div class="guide-spotlight" id="guide-spotlight"></div>
+        <div class="guide-card" id="guide-card">
+            <div class="guide-step-badge" id="guide-step-badge">步骤 1 / 3</div>
+            <div class="guide-title" id="guide-title"></div>
+            <div class="guide-body" id="guide-body"></div>
+            <div class="guide-actions">
+                <label class="guide-checkbox">
+                    <input type="checkbox" id="guide-no-more"> 不再提示
+                </label>
+                <div class="guide-btn-group">
+                    <button class="guide-btn secondary" id="guide-prev-btn" onclick="prevGuideStep()">上一步</button>
+                    <button class="guide-btn" id="guide-next-btn" onclick="nextGuideStep()">下一步</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 楼栋属性面板 -->
+    <div class="building-panel" id="building-panel">
+        <div class="building-panel-header">
+            <div class="building-panel-title">&#127968; 楼栋属性</div>
+            <button class="building-panel-close" onclick="hideBuildingPanel()">&#10005;</button>
+        </div>
+        <div class="building-panel-content" id="building-panel-content">
+            <!-- 动态填充属性 -->
+        </div>
+    </div>
+
+    <!-- 关联确认弹窗 -->
+    <div class="link-modal" id="link-modal">
+        <div class="link-modal-content">
+            <div class="link-modal-title">确认关联</div>
+            <div class="link-modal-body" id="link-modal-body">
+                是否将该区域与选中的台账进行关联？
+            </div>
+            <div class="link-modal-actions">
+                <button class="link-modal-btn cancel" onclick="closeLinkModal()">取消</button>
+                <button class="link-modal-btn confirm" onclick="confirmLink()">确认关联</button>
+            </div>
+        </div>
+    </div>
+
+
+    <div class="link-modal" id="house-claim-modal" role="dialog" aria-modal="true" aria-labelledby="house-claim-title">
+        <div class="link-modal-content claim-content">
+            <div class="link-modal-title" id="house-claim-title">企业认楼 · 确认房屋关联</div>
+            <div id="house-claim-summary" class="claim-summary"></div>
+            <form id="house-claim-form" class="claim-grid" onsubmit="return false;"><label class="claim-field">产权单位<input type="text" placeholder="请填写产权单位"></label><label class="claim-field">产权单位统一社会信用代码<input type="text" placeholder="请填写产权单位统一社会信用代码"></label><label class="claim-field">管理单位<input type="text" placeholder="请填写管理单位"></label><label class="claim-field">管理单位统一社会信用代码<input type="text" placeholder="请填写管理单位统一社会信用代码"></label><label class="claim-field">房屋安全管理联系人<input type="text" placeholder="请填写房屋安全管理联系人"></label><label class="claim-field">联系人手机号<input type="text" placeholder="请填写联系人手机号"></label><label class="claim-field">物业管理单位<input type="text" placeholder="请填写物业管理单位"></label><label class="claim-field">物业联系人<input type="text" placeholder="请填写物业联系人"></label><label class="claim-field">物业联系电话<input type="text" placeholder="请填写物业联系电话"></label>
+                <label class="claim-field">房屋用途<select><option value="">请选择房屋用途</option><option>居住</option><option>办公</option><option>商业</option><option>工业</option><option>公共建筑</option><option>其他</option></select></label>
+                <label class="claim-field claim-wide">认楼备注<textarea rows="2" placeholder="可填写管理范围、实际使用情况等"></textarea></label>
+            </form>
+            <div class="claim-note">请核对台账与选中楼栋。确认后将完成房屋关联；本次填写的企业信息暂不保存。</div>
+            <div class="link-modal-actions">
+                <button class="link-modal-btn cancel" onclick="cancelLedgerLink()">取消</button>
+                <button class="link-modal-btn confirm" onclick="confirmHouseClaim()">确认认楼并上图</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导入字段映射弹窗 -->
+    <div class="import-map-modal" id="import-map-modal">
+        <div class="link-modal-content">
+            <div class="link-modal-title">导入字段映射</div>
+            <div class="import-map-tip">
+                已读取 EXCEL，请指定字段含义。房屋地址为必填；行政区字段（街道/镇、村/社区等）用于自动匹配时校验兴趣点落区，选填。
+            </div>
+            <div class="import-map-row">
+                <div class="import-map-label">房屋地址<span class="import-map-required">*</span></div>
+                <select class="import-map-select" id="import-address-field"></select>
+            </div>
+            <div class="import-map-row">
+                <div class="import-map-label">房屋名称</div>
+                <select class="import-map-select" id="import-name-field"></select>
+            </div>
+            <div class="import-map-row">
+                <div class="import-map-label">行政区字段A</div>
+                <select class="import-map-select" id="import-region-a-field"></select>
+            </div>
+            <div class="import-map-row">
+                <div class="import-map-label">行政区字段B</div>
+                <select class="import-map-select" id="import-region-b-field"></select>
+            </div>
+            <div class="link-modal-actions">
+                <button class="link-modal-btn cancel" onclick="closeImportMapModal()">取消</button>
+                <button class="link-modal-btn confirm" onclick="confirmImportMap()">确认导入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 隐藏的文件上传输入 -->
+    <input type="file" id="ledger-file-input" accept=".xlsx,.xls" style="display:none;" onchange="handleLedgerFileSelect(event)">
+    <input type="file" id="basement-file-input" accept=".xlsx,.xls" style="display:none;" onchange="handleBasementFileSelect(event)">
+
+    <!-- 坐标匹配侧栏 -->
+    <div class="coord-match-panel" id="coord-match-panel">
+        <div class="coord-match-content">
+            <div class="coord-match-header">
+                <div class="coord-match-title">坐标匹配（天地图）</div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button class="coord-match-batch-btn" id="coord-auto-match-btn" onclick="autoMatchAndAdoptAll()" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">自动匹配</button>
+                    <button class="coord-match-batch-btn" id="coord-batch-search-btn" onclick="batchSearchCoords()">本页搜索</button>
+                    <button class="coord-match-batch-btn" id="coord-batch-adopt-btn" onclick="adoptAllCoords()" disabled>本页采纳</button>
+                    <button class="coord-match-batch-btn" style="background:#f0f0f0;color:#333;" onclick="closeCoordMatchPanel()">关闭</button>
+                </div>
+            </div>
+            <div class="coord-match-progress" id="coord-match-progress" style="display:none;">
+                <div class="coord-progress-text" id="coord-progress-text">自动匹配中：0 / 0</div>
+                <div class="coord-progress-bar">
+                    <div class="coord-progress-fill" id="coord-progress-fill" style="width:0%;"></div>
+                </div>
+            </div>
+            <div class="coord-match-tip">
+                对未上图台账进行天地图地名地址搜索，选择候选坐标后点击“采纳坐标”，也可点击“地图拾取”在地图上手动选点。
+            </div>
+            <div class="coord-match-list" id="coord-match-list">
+                <!-- 动态填充 -->
+            </div>
+            <div class="pagination" id="coord-pagination"></div>
+            <div class="link-modal-actions">
+                <button class="link-modal-btn cancel" onclick="closeCoordMatchPanel()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 地下室备案表单弹窗 -->
+    <div class="basement-form-modal" id="basement-form-modal">
+        <div class="basement-form-content">
+            <div class="basement-form-header">
+                <div class="basement-form-title">地下室备案信息录入</div>
+                <button class="basement-form-close" onclick="closeBasementForm()">&#10005;</button>
+            </div>
+            <div class="basement-form-body">
+                <div class="basement-form-group">
+                    <div class="basement-form-group-title">地下室基本信息</div>
+                    <div class="basement-form-group-body">
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">关联房屋编码</label>
+                                <input type="text" class="basement-form-input" id="bf-fwbm" placeholder="点击地图楼栋图斑自动回填" readonly>
+                            </div>
+                            <div class="basement-form-field"></div>
+                        </div>
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">楼栋名称<span class="basement-form-required">*</span></label>
+                                <input type="text" class="basement-form-input" id="bf-ldmc" placeholder="请输入楼栋名称">
+                                <div class="basement-form-hint">已自动回填，请核对并完善，须与不动产权证书或门楼牌号证明信一致</div>
+                            </div>
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">房屋/地下室坐落<span class="basement-form-required">*</span></label>
+                                <input type="text" class="basement-form-input" id="bf-zl" placeholder="请填写完整、准确的地下室坐落地址">
+                                <div class="basement-form-hint">必填，务必写清楚，与不动产权证书或门楼牌号证明信地址一致</div>
+                            </div>
+                        </div>
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">单元/座</label>
+                                <input type="text" class="basement-form-input" id="bf-dy" placeholder="如：1座、3单元或 3">
+                            </div>
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">当前层数（负）</label>
+                                <input type="text" class="basement-form-input" id="bf-dqcs" placeholder="如：1、2、3（分别代表负一、负二、负三层）">
+                            </div>
+                        </div>
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">户号</label>
+                                <input type="text" class="basement-form-input" id="bf-hh" placeholder="如：101、102、103B（数字或字母组合）">
+                            </div>
+                            <div class="basement-form-field"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="basement-form-group">
+                    <div class="basement-form-group-title">规划与使用信息</div>
+                    <div class="basement-form-group-body">
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">规划许可证号</label>
+                                <input type="text" class="basement-form-input" id="bf-ghxkzh" placeholder="如：京规建字〔2020〕第0001号">
+                            </div>
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">建筑面积</label>
+                                <input type="text" class="basement-form-input" id="bf-jzmj" placeholder="单位：平方米（㎡）">
+                            </div>
+                        </div>
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">规划用途</label>
+                                <select class="basement-form-input" id="bf-ghyt">
+                                    <option value="">请选择规划用途</option>
+                                    <option value="办公">办公</option>
+                                    <option value="别墅">别墅</option>
+                                    <option value="车库">车库</option>
+                                    <option value="工业">工业</option>
+                                    <option value="公寓">公寓</option>
+                                    <option value="普通住宅">普通住宅</option>
+                                    <option value="其他">其他</option>
+                                    <option value="人防">人防</option>
+                                    <option value="商业">商业</option>
+                                    <option value="未知">未知</option>
+                                    <option value="综合">综合</option>
+                                </select>
+                            </div>
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">实际用途</label>
+                                <select class="basement-form-input" id="bf-sjyt">
+                                    <option value="">请选择实际用途</option>
+                                    <option value="办公">办公</option>
+                                    <option value="别墅">别墅</option>
+                                    <option value="车库">车库</option>
+                                    <option value="工业">工业</option>
+                                    <option value="公寓">公寓</option>
+                                    <option value="普通住宅">普通住宅</option>
+                                    <option value="其他">其他</option>
+                                    <option value="人防">人防</option>
+                                    <option value="商业">商业</option>
+                                    <option value="未知">未知</option>
+                                    <option value="综合">综合</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="basement-form-group">
+                    <div class="basement-form-group-title">产权信息</div>
+                    <div class="basement-form-group-body">
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">产权单位/人性质</label>
+                                <select class="basement-form-input" id="bf-cqdw_xz">
+                                    <option value="">请选择产权单位/人性质</option>
+                                    <option value="本市单位">本市单位</option>
+                                    <option value="外地单位">外地单位</option>
+                                    <option value="本市个人">本市个人</option>
+                                    <option value="外地个人">外地个人</option>
+                                    <option value="境外单位">境外单位</option>
+                                    <option value="境外个人">境外个人</option>
+                                    <option value="军队">军队</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">产权人名称</label>
+                                <input type="text" class="basement-form-input" id="bf-cqrmc" placeholder="请输入产权人名称">
+                            </div>
+                        </div>
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">产权人电话</label>
+                                <input type="text" class="basement-form-input" id="bf-cqrdh" placeholder="请输入产权人电话">
+                            </div>
+                            <div class="basement-form-field"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="basement-form-group">
+                    <div class="basement-form-group-title">管理信息</div>
+                    <div class="basement-form-group-body">
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">管理单位/人性质</label>
+                                <select class="basement-form-input" id="bf-gldw_xz">
+                                    <option value="">请选择管理单位/人性质</option>
+                                    <option value="本市单位">本市单位</option>
+                                    <option value="外地单位">外地单位</option>
+                                    <option value="本市个人">本市个人</option>
+                                    <option value="外地个人">外地个人</option>
+                                    <option value="境外单位">境外单位</option>
+                                    <option value="境外个人">境外个人</option>
+                                    <option value="军队">军队</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">管理人名称</label>
+                                <input type="text" class="basement-form-input" id="bf-glrmc" placeholder="请输入管理人名称">
+                            </div>
+                        </div>
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">管理人电话</label>
+                                <input type="text" class="basement-form-input" id="bf-glrdh" placeholder="请输入管理人电话">
+                            </div>
+                            <div class="basement-form-field"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="basement-form-group">
+                    <div class="basement-form-group-title">备案信息</div>
+                    <div class="basement-form-group-body">
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">备案时间<span class="basement-form-required">*</span></label>
+                                <input type="date" class="basement-form-input" id="bf-basj">
+                            </div>
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">备案证号<span class="basement-form-required">*</span></label>
+                                <input type="text" class="basement-form-input" id="bf-bazh" placeholder="请输入备案证号">
+                            </div>
+                        </div>
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">备案用途<span class="basement-form-required">*</span></label>
+                                <select class="basement-form-input" id="bf-bayt" onchange="onBasementBaytChange()">
+                                    <option value="">请选择备案用途</option>
+                                    <option value="教育培训">教育培训</option>
+                                    <option value="体育运动">体育运动</option>
+                                    <option value="住宿场所">住宿场所</option>
+                                    <option value="养老机构">养老机构</option>
+                                    <option value="民族宗教">民族宗教</option>
+                                    <option value="商业服务">商业服务</option>
+                                    <option value="文化演艺">文化演艺</option>
+                                    <option value="医疗卫生">医疗卫生</option>
+                                    <option value="农贸交易">农贸交易</option>
+                                    <option value="公共交通">公共交通</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                                <div class="basement-form-hint">与申请单位（人）说明中用途一致，要求明确具体；如果选择【其他】用途时，请填写具体的用途说明</div>
+                            </div>
+                            <div class="basement-form-field" id="bf-bayt-sm-wrap" style="display:none;">
+                                <label class="basement-form-label">具体用途说明<span class="basement-form-required">*</span></label>
+                                <input type="text" class="basement-form-input" id="bf-bayt_sm" placeholder="选择“其他”时，请填写具体的用途说明">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="basement-form-group">
+                    <div class="basement-form-group-title">附件上传</div>
+                    <div class="basement-form-group-body">
+                        <div class="basement-form-row">
+                            <div class="basement-form-field">
+                                <label class="basement-form-label">证明材料附件</label>
+                                <input type="file" class="basement-form-input" id="bf-fj" multiple onchange="onBasementFjChange()">
+                                <div class="basement-form-hint">请上传相关证明材料，如产权证明、证照证明等（可多选，单个不超过 30MB）</div>
+                                <div class="basement-form-hint" id="bf-fj-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="basement-form-actions">
+                <button class="basement-form-btn cancel" onclick="closeBasementForm()">取消</button>
+                <button class="basement-form-btn confirm" onclick="saveBasementRecord()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 地下室备案详情弹窗 -->
+    <div class="basement-form-modal" id="basement-detail-modal">
+        <div class="basement-form-content">
+            <div class="basement-form-header">
+                <div class="basement-form-title">地下室备案详情</div>
+                <button class="basement-form-close" onclick="closeBasementDetail()">&#10005;</button>
+            </div>
+            <div class="basement-form-body" id="basement-detail-body"></div>
+            <div class="basement-form-actions">
+                <button class="basement-form-btn cancel" onclick="closeBasementDetail()">关闭</button>
+                <button class="basement-form-btn confirm" id="basement-detail-edit-btn">编辑</button>
+                <button class="basement-form-btn danger" id="basement-detail-delete-btn">删除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 地图拾取提示 -->
+    <div class="map-pick-overlay" id="map-pick-overlay">
+        <div class="map-pick-tip">地图拾取模式：点击地图任意位置选择坐标，按 ESC 取消</div>
+        <div class="map-pick-loading" id="map-pick-loading">
+            <div class="map-pick-loading-spinner"></div>
+            <span>正在查询房屋编码...</span>
+        </div>
+    </div>
+
+    <!-- 自动匹配进度弹窗 -->
+    <div class="match-modal" id="match-modal">
+        <div class="match-modal-content">
+            <div class="match-modal-header">
+                <div class="match-modal-title">自动匹配房屋编码</div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button class="match-adopt-all-btn" id="match-adopt-all-btn" onclick="adoptAllMatchResults()" disabled>本页采纳</button>
+                    <button class="match-min-btn" id="match-min-btn" onclick="toggleMatchModalMinimize()" title="最小化">—</button>
+                </div>
+            </div>
+            <div class="match-progress-bar">
+                <div class="match-progress-fill" id="match-progress-fill" style="width: 0%;"></div>
+            </div>
+            <div class="match-stats" id="match-stats">
+                <span>总台账: 0</span>
+                <span>已处理: 0</span>
+                <span>命中: 0</span>
+                <span>未命中: 0</span>
+            </div>
+            <div class="match-result-list" id="match-result-list">
+                <!-- 动态填充匹配结果 -->
+            </div>
+            <div class="pagination" id="match-pagination"></div>
+            <div class="link-modal-actions">
+                <button class="link-modal-btn cancel" id="match-close-btn" onclick="closeMatchModal()" disabled>关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 片区落点自动匹配弹窗 -->
+    <div class="match-modal" id="pian-match-modal">
+        <div class="match-modal-content">
+            <div class="match-modal-header">
+                <div class="match-modal-title">片区落点自动匹配</div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button class="match-adopt-all-btn" id="pian-adopt-all-btn" onclick="adoptAllPianResults()" disabled>本页采纳</button>
+                    <button class="match-min-btn" id="pian-min-btn" onclick="togglePianModalMinimize()" title="最小化">—</button>
+                </div>
+            </div>
+            <div class="match-progress-bar">
+                <div class="match-progress-fill" id="pian-progress-fill" style="width: 0%;"></div>
+            </div>
+            <div class="match-stats" id="pian-stats">
+                <span>总台账: 0</span>
+                <span>已处理: 0</span>
+                <span>已匹配: 0</span>
+                <span>未匹配: 0</span>
+            </div>
+            <div class="match-result-list" id="pian-result-list">
+                <!-- 动态填充匹配结果 -->
+            </div>
+            <div class="pagination" id="pian-pagination"></div>
+            <div class="link-modal-actions">
+                <button class="link-modal-btn cancel" id="pian-close-btn" onclick="closePianMatchModal()" disabled>关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 功能入口选择弹窗 -->
+    <div class="mode-overlay" id="mode-overlay">
+        <div class="mode-card-container">
+            <div class="mode-title">请选择您要开展的工作</div>
+            <div class="mode-subtitle">各入口功能一致，仅软件操作引导不同</div>
+            <div class="mode-grid">
+                <div class="mode-option" onclick="selectAppMode('weifang')">
+                    <div class="mode-option-icon">&#127962;</div>
+                    <div class="mode-option-title">危房监测房屋落图</div>
+                    <div class="mode-option-desc">在地图上拾取房屋编码，回填危房监测台账</div>
+                </div>
+                <div class="mode-option" onclick="selectAppMode('normal')">
+                    <div class="mode-option-icon">&#127968;</div>
+                    <div class="mode-option-title">普通房屋落图</div>
+                    <div class="mode-option-desc">导入台账，自动匹配房屋编码</div>
+                </div>
+                <div class="mode-option" onclick="selectAppMode('pian')">
+                    <div class="mode-option-icon">&#128205;</div>
+                    <div class="mode-option-title">片区落点</div>
+                    <div class="mode-option-desc">导入台账，自动匹配兴趣点并回写空间位置</div>
+                </div>
+                <div class="mode-option" onclick="selectAppMode('basement')">
+                    <div class="mode-option-icon">&#128203;</div>
+                    <div class="mode-option-title">备案地下室落图</div>
+                    <div class="mode-option-desc">录入地下室备案信息并落图</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 登录弹窗 -->
+    <div class="login-overlay" id="login-overlay">
+        <div class="login-card">
+            <img class="login-logo" src="files/logo.png" alt="北京市房屋安全管理系统">
+            <div class="login-title">房屋落图工具</div>
+            <div class="login-declaration">
+                <div class="login-declaration-title">数据使用声明</div>
+                <p>本系统所载房屋空间数据及楼幢信息属内部工作数据，仅限用于房屋安全管理业务中的台账核对与房屋编码指认。任何单位或个人不得擅自复制、传播、爬取或用于非授权用途。违规使用将按相关规定追究责任。</p>
+                <p>进入系统即视为已知悉并同意遵守上述规定。</p>
+            </div>
+            <div class="login-form">
+                <div class="login-row">
+                    <label>用户名</label>
+                    <input type="text" id="login-username" placeholder="请输入用户名" autocomplete="off">
+                </div>
+                <div class="login-row">
+                    <label>密码</label>
+                    <input type="password" id="login-password" placeholder="请输入密码">
+                </div>
+                <div class="login-row">
+                    <label>验证码</label>
+                    <div class="login-captcha-row">
+                        <canvas id="login-captcha-canvas" width="120" height="48" title="点击刷新验证码" onclick="refreshLoginCaptcha()"></canvas>
+                        <input type="text" id="login-captcha" placeholder="请输入验证码" maxlength="4" autocomplete="off">
+                    </div>
+                </div>
+                <div class="login-error" id="login-error"></div>
+                <button class="login-btn" id="login-btn" onclick="handleLogin()">登录</button>
+            </div>
+        </div>
+        <div class="login-footer">技术支持：北京市测绘设计研究院</div>
+    </div>
+
+    <!-- OpenLayers 8.2.0 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/openlayers/8.2.0/dist/ol.min.js"></script>
+    <!-- SheetJS EXCEL 解析 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- CryptoJS MD5 -->
+    <script src="https://cdn.jsdelivr.net/npm/crypto-js@4.2.0/crypto-js.min.js"></script>
+    <!-- 配置文件 -->
+    <script src="config.js?v=20260817-1"></script>
+    <!-- 主逻辑 -->
+    <script src="app_relative.js?v=20260817-5"></script>
+</body>
+</html>
